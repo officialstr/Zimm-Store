@@ -33,7 +33,7 @@ function deskripsiDefault(p) {
 const PRODUK = [
   { nama: "CUSTOM DESIGN LIVERY", pinned: 2, gambar: "img/altr/customlivery.webp", hargaLama: "Start Rp 5.000", harga: "Start Rp 7.000", kategori: "jasa", game: "cpm1", owner: "zim",
     status: "⚡ PEMBUATAN CEPAT", orderFn: "orderCustomDesign", orderNama: "Custom Design Livery",
-    closed: true, // true = closed order (tombol "Antrian Full"). Ubah ke false / hapus kalau sudah buka lagi.
+    closed: false, // true = closed order (tombol "Antrian Full"). Ubah ke false / hapus kalau sudah buka lagi.
     hotItem: true, badge: { text: "🔥 Hot Item", class: "badge-hot" },
     deskripsi: DESK.customDesign },
   { nama: "Jasa Pasang W16", pinned: 3, gambar: "img/altr/W16.webp", hargaLama: "Rp 7.000", harga: "Rp 5.000", kategori: "jasa", game: "cpm1", owner: "zim", hotItem: true, badge: { text: "🔥 Hot Item", class: "badge-hot" },
