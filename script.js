@@ -153,11 +153,52 @@ function renderKategori() {
   judul.textContent = GAME_LABEL[game];
   document.title = `${GAME_LABEL[game]} - ZIMM STORE`;
   const semua = PRODUK.filter(p => gameOf(p) === game);
+  if (game === 'cpm1') {
+    renderCpm1(semua);
+    return;
+  }
   isiGrid(
     semua.filter(p => !p.sold),
     'Produk segera hadir. Hubungi admin untuk info lebih lanjut.'
   );
   renderTerjualKategori(semua.filter(p => p.sold));
+}
+
+// Khusus CPM 1: kotak filter Jasa / Livery di bagian atas
+function renderCpm1(semua) {
+  const grid = document.getElementById('produkGrid');
+  const pilihan = [['jasa', 'Jasa'], ['livery', 'Livery']];
+  // Produk dengan kategori lain tetap bisa dibuka, tidak hilang
+  const utama = p => p.kategori === 'jasa' || p.kategori === 'livery';
+  if (semua.some(p => !utama(p))) pilihan.push(['lainnya', 'Lainnya']);
+
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;justify-content:center;gap:10px;margin:0 0 16px;';
+  bar.innerHTML = pilihan.map(([k, nama]) =>
+    `<button type="button" class="filter-btn" data-filter="${k}">${nama}</button>`).join('');
+  grid.insertAdjacentElement('beforebegin', bar);
+
+  function pilih(k) {
+    bar.querySelectorAll('button').forEach(btn => {
+      const aktif = btn.dataset.filter === k;
+      btn.classList.toggle('active', aktif);
+      btn.setAttribute('aria-pressed', aktif);
+    });
+    const list = semua.filter(p => k === 'lainnya' ? !utama(p) : p.kategori === k);
+    isiGrid(list.filter(p => !p.sold), 'Produk segera hadir. Hubungi admin untuk info lebih lanjut.');
+    renderTerjualKategori(list.filter(p => p.sold));
+    // Ingat pilihan di alamat halaman, supaya tombol Kembali membuka filter yang sama
+    const url = new URL(window.location.href);
+    url.searchParams.set('filter', k);
+    window.history.replaceState(window.history.state, '', url);
+  }
+  bar.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (btn) pilih(btn.dataset.filter);
+  });
+
+  const awal = new URLSearchParams(window.location.search).get('filter');
+  pilih(pilihan.some(([k]) => k === awal) ? awal : 'jasa');
 }
 
 // Bagian "Produk Terjual" (judul di tengah) di bawah produk tersedia.
@@ -228,7 +269,7 @@ function renderProdukDetail() {
   const orderFn = p.orderFn || (p.kategori === "jasa" ? "orderJasa" : akunFF ? "orderAkunFF" : "order");
   // ID produk = nama file gambar tanpa folder & ekstensi (contoh: img/produk/FF003.jpg -> FF003)
   const idProduk = (p.gambar || "").split("/").pop().replace(/\.[^.]+$/, "");
-  const orderNama = (p.orderNama || p.nama).replace(/'/g, "\\'");
+  const orderNama = esc((p.orderNama || p.nama).replace(/'/g, "\\'"));
   const btnOrderText = p.sold ? "SOLD OUT"
     : p.closed ? "Antrian Full"
     : (p.btnText || "Order Sekarang");
@@ -270,7 +311,7 @@ function renderProdukDetail() {
       ${btnOrderHtml}
       <div class="produk-detail-row">
         <a class="btn-aturan" href="${URL_ATURAN}" target="_blank" rel="noopener">📋 Peraturan Order!</a>
-        <button class="btn-share" onclick="shareProduk('${p.nama.replace(/'/g, "\\'")}')">🔗 Share</button>
+        <button class="btn-share" onclick="shareProduk('${esc(p.nama.replace(/'/g, "\\'"))}')">🔗 Share</button>
       </div>
     </div>
   `;
@@ -1098,3 +1139,275 @@ function kembaliHalaman() {
   }
   return true;    // tidak ada halaman sebelumnya: ikuti href="index.html"
 }
+
+
+// ==========================================================
+// KEMBANG API 2027 (semua halaman). Ringan: 1 canvas, berulang tiap 9 detik, transparan agar tidak mengganggu.
+// ==========================================================
+function kembangApi2027() {
+  if (document.hidden || document.getElementById('kembangApi')) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const c = document.createElement('canvas');
+  c.id = 'kembangApi';
+  const x = c.getContext && c.getContext('2d');
+  if (!x) return;
+  const W = window.innerWidth, H = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  c.width = W * dpr; c.height = H * dpr;
+  c.setAttribute('aria-hidden', 'true');
+  // Tanpa latar gelap, dan klik tetap tembus ke halaman
+  c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:99999;pointer-events:none;opacity:0;' +
+    'filter:drop-shadow(1px 3px 2px rgba(0,0,0,.5))'; // bayangan
+  x.scale(dpr, dpr);
+
+  // Titik cahaya digambar sekali lalu dipakai ulang (jauh lebih ringan dari shadowBlur)
+  const warna = ['#ffc233', '#2fc8ff', '#ff3f93', '#4dff7c'];
+  const sprite = warna.map(w => {
+    const s = document.createElement('canvas');
+    s.width = s.height = 32;
+    const g = s.getContext('2d');
+    const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    r.addColorStop(0, '#fff');
+    r.addColorStop(0.08, w);
+    r.addColorStop(0.18, w);
+    r.addColorStop(0.4, w + '55');
+    r.addColorStop(1, w + '00');
+    g.fillStyle = r;
+    g.fillRect(0, 0, 32, 32);
+    return s;
+  });
+  function titikCahaya(px, py, ukuran, i, alfa) {
+    if (alfa <= 0) return;
+    x.globalAlpha = Math.min(1, alfa);
+    x.drawImage(sprite[i], px - ukuran / 2, py - ukuran / 2, ukuran, ukuran);
+  }
+
+  // Titik-titik bentuk "2027" dari canvas bantu
+  const t = document.createElement('canvas');
+  const tw = t.width = 320, th = t.height = 120;
+  const tx = t.getContext('2d', { willReadFrequently: true });
+  tx.font = '800 110px Arial, sans-serif';
+  tx.textAlign = 'center'; tx.textBaseline = 'middle';
+  tx.fillText('2027', tw / 2, th / 2, tw - 10);
+  const data = tx.getImageData(0, 0, tw, th).data;
+  const skala = Math.min(W * 0.72, 440) / tw;
+  const Y = H * 0.3;
+  const titik = [];
+  for (let py = 0; py < th; py += 6) {
+    for (let px = 0; px < tw; px += 6) {
+      if (data[(py * tw + px) * 4 + 3] < 128) continue;
+      titik.push({ grup: Math.min(3, Math.floor(px / (tw / 4))), x: W / 2 + (px - tw / 2) * skala, y: Y + (py - th / 2) * skala });
+    }
+  }
+  const pusat = warna.map((_, i) => ({ x: W / 2 + (i - 1.5) * (tw / 4) * skala, y: Y }));
+
+  // Ledakan bulat: 4 saat angka terbentuk, 5 susulan di sekeliling
+  const ledakan = pusat.map((p, i) => ({ x: p.x, y: p.y, i, waktu: 900 + i * 250 }));
+  [[.14, .16, 2], [.86, .18, 0]].forEach((a, n) => {
+    ledakan.push({ x: W * a[0], y: H * a[1], i: a[2], waktu: 2200 + n * 700 });
+  });
+  // Titik-titik "HAPPY NEW YEAR": 2 baris di layar sempit agar hurufnya terbaca
+  const baris = W < 600 ? [['HAPPY'], ['NEW', 'YEAR']] : [['HAPPY', 'NEW', 'YEAR']];
+  const ukuran = Math.min(W * 0.14, 58);
+  const jarak = Math.max(3.5, ukuran / 12);
+  const h = document.createElement('canvas');
+  h.width = Math.ceil(W);
+  h.height = Math.ceil(ukuran * 1.4);
+  const hx = h.getContext('2d', { willReadFrequently: true });
+  hx.font = '800 ' + ukuran + 'px Arial, sans-serif';
+  hx.textBaseline = 'middle';
+  const huruf = [];
+  let kata = 0;
+  baris.forEach((isi, b) => {
+    const spasi = ukuran * 0.45;
+    const lebar = isi.map(k => hx.measureText(k).width);
+    let kiri = (W - lebar.reduce((n, l) => n + l, 0) - spasi * (isi.length - 1)) / 2;
+    const atas = Y + (th / 2) * skala + 12 + b * ukuran * 1.15;
+    isi.forEach((teks, i) => {
+      hx.clearRect(0, 0, h.width, h.height);
+      hx.fillText(teks, kiri, h.height / 2);
+      const d = hx.getImageData(0, 0, h.width, h.height).data;
+      const grup = [0, 2, 1][kata];
+      const pusatKata = { x: kiri + lebar[i] / 2, y: atas + h.height / 2 };
+      const waktu = 2000 + kata * 350;
+      for (let py = 0; py < h.height; py += jarak) {
+        for (let px = kiri; px < kiri + lebar[i]; px += jarak) {
+          if (d[(Math.floor(py) * h.width + Math.floor(px)) * 4 + 3] < 128) continue;
+          huruf.push({ x: px, y: atas + py, asal: pusatKata, grup, waktu });
+        }
+      }
+      ledakan.push({ x: pusatKata.x, y: pusatKata.y, i: grup, waktu });
+      kiri += lebar[i] + spasi;
+      kata++;
+    });
+  });
+
+  const jangkauan = Math.min(W, H) * 0.18;
+  ledakan.forEach(l => {
+    l.percik = Array.from({ length: 32 }, () => {
+      const sudut = Math.random() * Math.PI * 2;
+      const v = jangkauan * (0.35 + Math.random() * 0.65);
+      return { dx: Math.cos(sudut) * v, dy: Math.sin(sudut) * v, umur: 900 + Math.random() * 700 };
+    });
+  });
+
+  document.body.appendChild(c);
+  let mulai = null;
+  const LAMA = 6000;
+  function gambar(now) {
+    if (mulai === null) mulai = now;
+    const ms = now - mulai;
+    if (ms > LAMA) { c.remove(); return; }
+    const pudar = Math.min(1, ms / 300, (LAMA - ms) / 1200);
+    c.style.opacity = pudar * 0.85;
+
+    // Hapus sebagian frame lama: menyisakan ekor cahaya
+    x.globalCompositeOperation = 'destination-out';
+    x.globalAlpha = 0.28;
+    x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'lighter'; // cahaya yang bertumpuk jadi makin terang
+
+    ledakan.forEach(l => {
+      // Roket naik dengan percikan di ekornya
+      const u = (ms - l.waktu + 800) / 800;
+      if (u >= 0 && u < 1) {
+        if (!l.luncur) { l.luncur = true; if (u < 0.25) bunyiLuncur(); }
+        const y = H - (H - l.y) * (1 - (1 - u) * (1 - u));
+        titikCahaya(l.x, y, 16, 0, 1);
+        titikCahaya(l.x + (Math.random() - 0.5) * 8, y + 10 + Math.random() * 14, 8, 0, 0.6);
+      }
+      const umur = ms - l.waktu;
+      if (umur < 0) return;
+      if (!l.bunyi) { l.bunyi = true; if (umur < 200) bunyiLetusan(); }
+      // Kilatan sesaat saat meletus
+      if (umur < 220) titikCahaya(l.x, l.y, jangkauan * 1.8, l.i, 0.7 * (1 - umur / 220));
+      l.percik.forEach((s, n) => {
+        const k = umur / s.umur;
+        if (k >= 1) return;
+        const e = 1 - Math.pow(1 - k, 3); // melesat lalu melambat karena hambatan udara
+        const detik = umur / 1000;
+        const kedip = k > 0.6 && (n + Math.floor(ms / 60)) % 3 === 0 ? 0.25 : 1;
+        titikCahaya(l.x + s.dx * e, l.y + s.dy * e + 28 * detik * detik, 11 * (1 - k * 0.6), l.i, (1 - k * k) * kedip);
+      });
+    });
+
+    // Partikel membentuk "2027", lalu berguguran
+    const jatuh = Math.max(0, ms - 4600) / 1400;
+    titik.forEach((d, n) => {
+      const umur = ms - 900 - d.grup * 250;
+      if (umur < 0) return;
+      const e = 1 - Math.pow(1 - Math.min(1, umur / 900), 3);
+      const p = pusat[d.grup];
+      const kedip = (n * 7 + Math.floor(ms / 90)) % 11 === 0 ? 1.6 : 1;
+      titikCahaya(
+        p.x + (d.x - p.x) * e,
+        p.y + (d.y - p.y) * e + jatuh * jatuh * (60 + n % 7 * 14),
+        Math.max(7, skala * 7) * kedip, d.grup, 0.55 * (1 - jatuh * 0.7));
+    });
+
+    // Partikel membentuk "HAPPY NEW YEAR"
+    huruf.forEach((d, n) => {
+      const umur = ms - d.waktu;
+      if (umur < 0) return;
+      const e = 1 - Math.pow(1 - Math.min(1, umur / 800), 3);
+      const kedip = (n * 7 + Math.floor(ms / 90)) % 13 === 0 ? 1.5 : 1;
+      titikCahaya(
+        d.asal.x + (d.x - d.asal.x) * e,
+        d.asal.y + (d.y - d.asal.y) * e + jatuh * jatuh * (60 + n % 7 * 14),
+        jarak * 2 * kedip, d.grup, 0.7 * (1 - jatuh * 0.7));
+    });
+
+    requestAnimationFrame(gambar);
+  }
+  requestAnimationFrame(gambar);
+}
+
+// Jalan di semua halaman yang memuat script.js
+kembangApi2027();
+setInterval(kembangApi2027, 9000);
+
+// ---------- Suara kembang api (dibuat langsung di browser, tanpa file audio) ----------
+let suaraAktif = true, audio = null, desis = null;
+try { suaraAktif = localStorage.getItem('suaraKembangApi') !== '0'; } catch (e) {}
+
+function siapkanAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!audio) {
+    audio = new Ctx();
+    desis = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    const d = desis.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (audio.state === 'suspended') audio.resume();
+}
+
+function potonganSuara(mulai, lama, jenis, frekuensi, keras) {
+  const sumber = audio.createBufferSource();
+  const saring = audio.createBiquadFilter();
+  const volume = audio.createGain();
+  sumber.buffer = desis;
+  saring.type = jenis;
+  saring.frequency.value = frekuensi;
+  volume.gain.setValueAtTime(keras, mulai);
+  volume.gain.exponentialRampToValueAtTime(0.001, mulai + lama);
+  sumber.connect(saring).connect(volume).connect(audio.destination);
+  sumber.start(mulai, Math.random() * 0.3, lama);
+}
+
+function bisaBunyi() {
+  return suaraAktif && audio && audio.state === 'running';
+}
+
+// Siulan roket naik
+function bunyiLuncur() {
+  if (!bisaBunyi()) return;
+  const t = audio.currentTime;
+  const siul = audio.createOscillator();
+  const volume = audio.createGain();
+  siul.frequency.setValueAtTime(500, t);
+  siul.frequency.exponentialRampToValueAtTime(1800, t + 0.75);
+  volume.gain.setValueAtTime(0.001, t);
+  volume.gain.exponentialRampToValueAtTime(0.06, t + 0.15);
+  volume.gain.exponentialRampToValueAtTime(0.001, t + 0.78);
+  siul.connect(volume).connect(audio.destination);
+  siul.start(t);
+  siul.stop(t + 0.8);
+  potonganSuara(t, 0.7, 'bandpass', 1200, 0.06); // desis
+}
+
+// Ledakan, lalu percikan gemeretak
+function bunyiLetusan() {
+  if (!bisaBunyi()) return;
+  const t = audio.currentTime;
+  potonganSuara(t, 0.12, 'highpass', 900, 0.25); // hentakan awal
+  potonganSuara(t, 0.9, 'lowpass', 350, 0.5);    // dentuman
+  for (let i = 0; i < 18; i++) {
+    potonganSuara(t + 0.2 + Math.random() * 0.9, 0.03, 'highpass', 3500, 0.03 + Math.random() * 0.08);
+  }
+}
+
+(function tombolSuara() {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.style.cssText = 'position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:100000;width:42px;height:42px;border:none;border-radius:50%;background:rgba(20,28,70,.85);color:#fff;font-size:18px;cursor:pointer';
+  function tampil() {
+    b.textContent = suaraAktif ? '🔊' : '🔇';
+    b.setAttribute('aria-label', suaraAktif ? 'Matikan suara kembang api' : 'Nyalakan suara kembang api');
+  }
+  b.addEventListener('click', () => {
+    // Kalau suara aktif tapi masih ditahan browser, ketukan ini hanya membukanya
+    if (suaraAktif && !bisaBunyi()) { siapkanAudio(); return; }
+    suaraAktif = !suaraAktif;
+    if (suaraAktif) siapkanAudio();
+    try { localStorage.setItem('suaraKembangApi', suaraAktif ? '1' : '0'); } catch (e) {}
+    tampil();
+  });
+  // Coba bunyi langsung; kalau browser menahan, menyala pada sentuhan pertama
+  if (suaraAktif) siapkanAudio();
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(jenis =>
+    document.addEventListener(jenis, e => { if (suaraAktif && e.target !== b) siapkanAudio(); }, { passive: true }));
+  tampil();
+  document.body.appendChild(b);
+})();

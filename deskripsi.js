@@ -30,4 +30,6 @@ const DESK = {
   FF012: `FF012 – STOCK FF RECEH<br><br>LOGIN GOOGLE<br>REBIND (OTW BIND SEPAKET)<br><br>SG METEOR & SG MAMBA ON<br>EVO SCAR MEGALODON LVL 4<br>VAULT 78<br>RAMBUT KAKASHI HITAM, ANGEL MERAH, NYEKER, ARCTIC BLUE ON<br>BUNDLE KAKASHI, BUNDLE INCU DASAR, BUNDLE YETI ON<br> PRIME ASLI 3<br><br>Op? 90+ EX.. MINAT? CHAT MIMIN ( ZIMMSTORES ) +62 851-1951-6679 ATAU KLIK ORDER`,
 
   FF013: `FF013 – STOCK FF OLD GAGAH<br><br>LOGIN GOOGLE<br>BIND ON (SEPAKET)<br><br>SG RAPPER & SG MAMBA ON<br>EVO UMP OLD LVL 4<br>VAULT 352<br>RAMBUT COBRA, BOTAK SAITAMA, CELANA KOKI, NYEKER, ARCTIC BLUE ON<br>10 BUNDLE ELITE PASS, BUNDLE SAMURAI, BUNDLE MONEY HEIST, BUNDLE ASTRONOT ON<br> PRIME ASLI 4 & ELITE PASS ON 10<br><br>Op? 270+ EX.. MINAT? CHAT MIMIN ( ZIMMSTORES ) +62 851-1951-6679 ATAU KLIK ORDER`,
+
+  pcmCar: `Pengen nambah koleksi kendaraan kece di CPM 1? Saatnya beli Mobil Money, Coin, atau Premium di sini:<br><br>Keterangan:<br>- Harga setiap mobil dapat berbeda-beda tergantung jenis mobil.<br>- Cocok untuk melengkapi garasi maupun koleksi pribadi.<br>- Membuat pengalaman bermain semakin seru!`,
 };
